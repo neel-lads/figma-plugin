@@ -2,13 +2,12 @@
   "name": "figma-plugin",
   "version": "1.0.0",
   "private": true,
-  "scripts":
-  {
-    "build": "tsc && cp src/ui.html dist/ui.html"
+  "scripts": {
+    "build": "tsc && copyfiles -u 1 src/ui.html dist/"
   },
-  "devDependencies":
-  {
+  "devDependencies": {
     "@figma/plugin-typings": "^1.80.0",
+    "copyfiles": "^2.4.1",
     "typescript": "^5.4.0"
   }
 }

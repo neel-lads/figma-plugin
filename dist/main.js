@@ -1,80 +1,47 @@
 "use strict";
-/// <reference types="@figma/plugin-typings" />
-let currentSessionId = null;
-let authToken = null;
-let sessionStartTime = 0;
-figma.showUI(__html__, { width: 400, height: 600 });
-function generateUUID() {
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-        const r = Math.random() * 16 | 0;
-        const v = c === 'x' ? r : (r & 0x3 | 0x8);
-        return v.toString(16);
-    });
-}
-async function sendEvent(type, element, duration = 0, extra = {}) {
-    if (!currentSessionId || !authToken)
+let sessionId = "";
+let recording = false;
+figma.showUI(__html__, { width: 400, height: 500 });
+const API = "https://behavior-backend-1.onrender.com";
+function sendEvent(type, metadata) {
+    if (!recording)
         return;
-    await fetch("http://localhost:5000/api/session/log", {
+    fetch(`${API}/api/session/event`, {
         method: "POST",
         headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${authToken}`
+            "Content-Type": "application/json"
         },
         body: JSON.stringify({
-            sessionId: currentSessionId,
-            type,
-            element,
-            duration,
-            extra
+            sessionId,
+            eventType: type,
+            metadata
         })
     });
 }
-figma.on("selectionchange", () => {
-    if (!currentSessionId)
-        return;
-    const node = figma.currentPage.selection[0];
-    if (node) {
-        sendEvent("component_click", node.name);
-    }
-});
-figma.on("currentpagechange", () => {
-    if (!currentSessionId)
-        return;
-    sendEvent("frame_transition", figma.currentPage.name);
-});
 figma.ui.onmessage = async (msg) => {
-    if (msg.type === "login") {
-        authToken = msg.token;
-    }
-    if (msg.type === "start-session") {
-        currentSessionId = generateUUID();
-        sessionStartTime = Date.now();
-        await fetch("http://localhost:5000/api/session", {
+    if (msg.type === "start") {
+        sessionId = `session-${Date.now()}`;
+        recording = true;
+        await fetch(`${API}/api/session/create`, {
             method: "POST",
             headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${authToken}`
+                "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                sessionId: currentSessionId,
+                sessionId,
                 phase: "prototype"
             })
         });
-        figma.ui.postMessage({ type: "session-started", sessionId: currentSessionId });
     }
-    if (msg.type === "stop-session") {
-        const duration = (Date.now() - sessionStartTime) / 1000;
-        await sendEvent("session_end", "prototype", duration);
-        currentSessionId = null;
-        figma.ui.postMessage({ type: "session-stopped" });
-    }
-    if (msg.type === "fetch-analytics") {
-        const res = await fetch("http://localhost:5000/api/analytics/summary", {
-            headers: {
-                "Authorization": `Bearer ${authToken}`
-            }
-        });
-        const data = await res.json();
-        figma.ui.postMessage({ type: "analytics-data", data });
+    if (msg.type === "stop") {
+        recording = false;
     }
 };
+figma.on("selectionchange", () => {
+    const node = figma.currentPage.selection[0];
+    if (node) {
+        sendEvent("click", {
+            element: node.name
+        });
+    }
+});

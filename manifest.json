@@ -1,14 +1,8 @@
 {
-  "name": "UI Behavioral Mining Plugin",
-  "id": "behavior-mining-plugin",
+  "name": "UI Behavior Logger",
+  "id": "ui-behavior-logger",
   "api": "1.0.0",
   "main": "dist/main.js",
   "ui": "dist/ui.html",
-  "editorType": ["figma"],
-  "permissions": [],
-  "networkAccess": {
-    "allowedDomains": ["none"],
-    "devAllowedDomains": ["http://localhost:5000"],
-    "reasoning": "Local development backend for session telemetry logging and analytics testing."
-  }
+  "editorType": ["figma"]
 }
