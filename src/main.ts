@@ -1,60 +1,69 @@
+figma.showUI(__html__, { width: 320, height: 400 });
+
 let sessionId = "";
 let recording = false;
-
-figma.showUI(__html__, { width: 400, height: 500 });
+let token = "";
 
 const API = "https://behavior-backend-1.onrender.com";
 
-function sendEvent(type:string, metadata:any)
+async function sendEvent(type: string, metadata: any)
 {
-  if(!recording) return;
+  if (!recording) return;
 
-  fetch(`${API}/api/session/event`,{
-    method:"POST",
-    headers:{
-      "Content-Type":"application/json"
+  await fetch(`${API}/api/session/event`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${token}`
     },
-    body:JSON.stringify({
+    body: JSON.stringify({
       sessionId,
-      eventType:type,
+      eventType: type,
       metadata
     })
   });
 }
 
-figma.ui.onmessage = async (msg)=>
+figma.ui.onmessage = async (msg) =>
 {
-  if(msg.type === "start")
+  if (msg.type === "start")
   {
-    sessionId = `session-${Date.now()}`;
+    token = msg.token;
+    sessionId = "session-" + Date.now();
     recording = true;
 
-    await fetch(`${API}/api/session/create`,{
-      method:"POST",
-      headers:{
-        "Content-Type":"application/json"
+    await fetch(`${API}/api/session/create`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
       },
-      body:JSON.stringify({
+      body: JSON.stringify({
         sessionId,
-        phase:"prototype"
+        phase: "prototype"
       })
     });
+
+    figma.notify("Session Started");
   }
 
-  if(msg.type === "stop")
+  if (msg.type === "stop")
   {
-    recording=false;
+    recording = false;
+    figma.notify("Session Stopped");
   }
 };
 
-figma.on("selectionchange",()=>
+figma.on("selectionchange", () =>
 {
   const node = figma.currentPage.selection[0];
 
-  if(node)
-  {
-    sendEvent("click",{
-      element:node.name
-    });
-  }
+  if (!node) return;
+
+  sendEvent("click", { element: node.name });
+});
+
+figma.on("currentpagechange", () =>
+{
+  sendEvent("frame_transition", { page: figma.currentPage.name });
 });
