@@ -1,42 +1,47 @@
-figma.showUI(__html__, { width: 320, height: 400 });
+figma.showUI(__html__, { width: 300, height: 200 });
 
 let sessionId = "";
 let recording = false;
-let token = "";
 
 const API = "https://behavior-backend-1.onrender.com";
 
-async function sendEvent(type: string, metadata: any)
+async function sendEvent(eventType: string, metadata: any)
 {
   if (!recording) return;
 
-  await fetch(`${API}/api/session/event`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${token}`
-    },
-    body: JSON.stringify({
-      sessionId,
-      eventType: type,
-      metadata
-    })
-  });
+  try
+  {
+    await fetch(`${API}/api/session/event`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        sessionId,
+        eventType,
+        metadata
+      })
+    });
+  }
+  catch(e)
+  {
+    console.log("Event send failed", e);
+  }
 }
 
 figma.ui.onmessage = async (msg) =>
 {
+  console.log("Message received:", msg);
+
   if (msg.type === "start")
   {
-    token = msg.token;
     sessionId = "session-" + Date.now();
     recording = true;
 
     await fetch(`${API}/api/session/create`, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${token}`
+        "Content-Type": "application/json"
       },
       body: JSON.stringify({
         sessionId,
@@ -44,26 +49,31 @@ figma.ui.onmessage = async (msg) =>
       })
     });
 
-    figma.notify("Session Started");
+    figma.notify("Session started");
   }
 
   if (msg.type === "stop")
   {
     recording = false;
-    figma.notify("Session Stopped");
+    figma.notify("Session stopped");
+  }
+
+  if (msg.type === "analytics")
+  {
+    const res = await fetch(`${API}/api/analytics/analytics`);
+    const data = await res.json();
+
+    figma.ui.postMessage({
+      type: "analytics-data",
+      data
+    });
   }
 };
 
 figma.on("selectionchange", () =>
 {
   const node = figma.currentPage.selection[0];
-
   if (!node) return;
 
   sendEvent("click", { element: node.name });
-});
-
-figma.on("currentpagechange", () =>
-{
-  sendEvent("frame_transition", { page: figma.currentPage.name });
 });
